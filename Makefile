@@ -38,7 +38,12 @@ test:
 	$(HOST_CC) -O1 -g -Wall -Wextra -fsanitize=address,undefined \
 	    -fno-omit-frame-pointer -Ilib/glyph lib/glyph/text_elide_test.c \
 	    lib/glyph/draw.c lib/glyph/font.c lib/glyph/theme.c -lm -o "$$tmp/test"; \
-	ASAN_OPTIONS=detect_leaks=0 "$$tmp/test" "$(TEST_FONT)"
+	ASAN_OPTIONS=detect_leaks=0 "$$tmp/test" "$(TEST_FONT)"; \
+	$(HOST_CC) -O1 -g -Wall -Wextra -fsanitize=address,undefined \
+	    -fno-omit-frame-pointer -ffunction-sections -fdata-sections \
+	    -Ilib/glyph lib/glyph/terminal_bounds_test.c lib/glyph/glyph_term.c \
+	    -Wl,--gc-sections -o "$$tmp/terminal-test"; \
+	ASAN_OPTIONS=detect_leaks=0 "$$tmp/terminal-test"
 
 # -MMD -MP emits a per-object .d file listing every header the object includes,
 # so editing a header (e.g. adding a field to glyph_window in glyph.h)

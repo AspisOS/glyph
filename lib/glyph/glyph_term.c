@@ -13,6 +13,7 @@
 #include "glyph_term.h"
 #include "font.h"
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -335,23 +336,19 @@ static void term_csi(glyph_term_t *tp, int final)
     switch (final) {
     case 'A': /* CUU -- cursor up */
         if (n < 1) n = 1;
-        tp->cy -= n;
-        if (tp->cy < 0) tp->cy = 0;
+        tp->cy = n > tp->cy ? 0 : tp->cy - n;
         break;
     case 'B': /* CUD -- cursor down */
         if (n < 1) n = 1;
-        tp->cy += n;
-        if (tp->cy >= tp->rows) tp->cy = tp->rows - 1;
+        tp->cy = n > tp->rows - 1 - tp->cy ? tp->rows - 1 : tp->cy + n;
         break;
     case 'C': /* CUF -- cursor forward */
         if (n < 1) n = 1;
-        tp->cx += n;
-        if (tp->cx >= tp->cols) tp->cx = tp->cols - 1;
+        tp->cx = n > tp->cols - 1 - tp->cx ? tp->cols - 1 : tp->cx + n;
         break;
     case 'D': /* CUB -- cursor back */
         if (n < 1) n = 1;
-        tp->cx -= n;
-        if (tp->cx < 0) tp->cx = 0;
+        tp->cx = n > tp->cx ? 0 : tp->cx - n;
         break;
     case 'H': /* CUP -- cursor position */
     case 'f': {
@@ -582,8 +579,12 @@ glyph_term_feed(glyph_term_t *tp, const char *data, int len)
             }
             if (ch >= '0' && ch <= '9') {
                 if (tp->esc_nparam == 0) tp->esc_nparam = 1;
-                tp->esc_params[tp->esc_nparam - 1] =
-                    tp->esc_params[tp->esc_nparam - 1] * 10 + (ch - '0');
+                /* Saturate before multiplying: output is untrusted and a CSI
+                 * parameter can contain arbitrarily many decimal digits. */
+                int *param = &tp->esc_params[tp->esc_nparam - 1];
+                int digit = ch - '0';
+                *param = *param > (INT_MAX - digit) / 10
+                       ? INT_MAX : *param * 10 + digit;
             } else if (ch == ';') {
                 if (tp->esc_nparam < 8) {
                     tp->esc_params[tp->esc_nparam] = 0;
